@@ -47,9 +47,7 @@ Internal LLM Gateway, Control Plane, Eval Runner, Async Observability Pipeline, 
 python -m pip install -r requirements.txt
 cp .env.example .env
 python scripts/run_all.py
-```
-
-- **Gateway (Data Plane):** `http://localhost:8000`
+````
 - **Control Plane & Admin UI:** `http://localhost:8001`
 
 By default, `PROVIDER_MODE=auto` uses real provider APIs whenever `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` is set in `.env`, and falls back to the deterministic local provider simulator otherwise (or set `PROVIDER_MODE=mock` / `PROVIDER_MODE=real`).
