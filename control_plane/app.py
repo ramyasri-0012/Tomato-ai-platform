@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from agent.orders_db import orders_db
 from agent.refund_agent import RefundResolutionAgent
 from control_plane.eval_runner import launch_eval_background
+from gateway.app import app as gateway_app
 from gateway.cache import semantic_cache
 from gateway.router import circuit_breakers, normalize_policy
 from shared.config import MODEL_CATALOG, PROVIDERS, settings
@@ -256,10 +257,9 @@ async def playground_chat(body: PlaygroundChatBody):
     if body.prompt_id:
         headers["X-Tomato-Prompt-Id"] = body.prompt_id
 
-    gw_url = f"http://127.0.0.1:{settings.GATEWAY_PORT}/v1/chat/completions"
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=gateway_app), base_url="http://gateway", timeout=30.0) as client:
         resp = await client.post(
-            gw_url,
+            "/v1/chat/completions",
             headers=headers,
             json={"model": body.model, "messages": [{"role": "user", "content": body.message}]},
         )
@@ -274,9 +274,9 @@ async def playground_chat(body: PlaygroundChatBody):
 @app.post("/api/playground/agent")
 async def playground_agent(body: PlaygroundAgentBody):
     key = _resolve_playground_key(body.team_id, body.api_key)
-    gw_base = f"http://127.0.0.1:{settings.GATEWAY_PORT}"
-    agent = RefundResolutionAgent(gw_base, key, db_store=orders_db)
-    result = await agent.resolve(body.message, model=body.model)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=gateway_app), base_url="http://gateway", timeout=30.0) as client:
+        agent = RefundResolutionAgent("http://gateway", key, db_store=orders_db, http_client=client)
+        result = await agent.resolve(body.message, model=body.model)
     return {"result": result, "orders": list(orders_db.orders.values())}
 
 

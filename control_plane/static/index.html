@@ -414,7 +414,7 @@
       document.getElementById('orders-table').innerHTML = (ord.orders || []).map(o =>
         `<tr>
           <td><code>${o.order_id}</code></td>
-          <td>${o.customer}</td>
+          <td>${o.customer_name || o.customer || '-'}</td>
           <td>₹${o.amount_inr}</td>
           <td>${o.status}</td>
           <td><span class="pill ${o.eligible?'ok':'err'}">${o.eligible}</span></td>
@@ -466,8 +466,14 @@
         model: document.getElementById('ag-model').value,
         message: document.getElementById('ag-msg').value,
       };
-      const res = await fetch('/api/playground/agent', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(r => r.json());
-      document.getElementById('ag-output').textContent = JSON.stringify(res.result, null, 2);
+      const resp = await fetch('/api/playground/agent', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      const text = await resp.text();
+      try {
+        const res = JSON.parse(text);
+        document.getElementById('ag-output').textContent = JSON.stringify(res.result || res, null, 2);
+      } catch {
+        document.getElementById('ag-output').textContent = `HTTP ${resp.status}: ${text}`;
+      }
       setTimeout(refreshAll, 300);
     }
 
