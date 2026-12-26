@@ -13,45 +13,53 @@
     * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
     header {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 16px 28px; border-bottom: 1px solid var(--border); background: #0f1524;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding: 14px 28px; border-bottom: 1px solid var(--border); background: #0f1524;
     }
     header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 10px; }
     .badge { background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    nav { display: flex; gap: 8px; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     nav button {
       background: transparent; color: var(--muted); border: 1px solid transparent;
       padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500;
     }
     nav button.active { background: var(--card); color: var(--text); border-color: var(--border); }
-    main { padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+    main { padding: 24px 28px; max-width: 1440px; margin: 0 auto; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .card h3 { margin-top: 0; font-size: 15px; }
     .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .kpi-val { font-size: 24px; font-weight: 700; margin-top: 6px; }
     .section { display: none; }
     .section.active { display: block; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
-    .pill { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
     .pill.ok { background: rgba(16,185,129,.15); color: var(--green); }
     .pill.warn { background: rgba(245,158,11,.15); color: var(--yellow); }
     .pill.err { background: rgba(239,68,68,.15); color: var(--accent); }
     .pill.info { background: rgba(59,130,246,.15); color: var(--blue); }
-    form.inline { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: end; }
+    form.inline { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: end; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
     input, select, textarea {
       background: #0b0f19; border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 8px; font-size: 13px;
     }
+    textarea { width: 100%; min-height: 72px; resize: vertical; }
     button.primary {
       background: var(--accent); color: white; border: none; padding: 9px 16px;
       border-radius: 8px; cursor: pointer; font-weight: 600;
     }
-    button.sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: #1c2538; color: var(--text); cursor: pointer; }
+    button.sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: #1c2538; color: var(--text); cursor: pointer; }
+    button.sm:hover { border-color: var(--blue); }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-    @media (max-width: 900px) { .row-2 { grid-template-columns: 1fr; } }
+    pre.output {
+      background: #0b0f19; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; max-height: 300px;
+    }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    @media (max-width: 960px) { .row-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -59,9 +67,11 @@
     <h1>🍅 Tomato AI Platform <span class="badge">Control Plane</span></h1>
     <nav>
       <button class="active" onclick="showTab('obs', this)">Observability</button>
+      <button onclick="showTab('playground', this)">Playground &amp; Agent</button>
       <button onclick="showTab('teams', this)">Teams &amp; Budgets</button>
       <button onclick="showTab('prompts', this)">Prompts &amp; Evals</button>
       <button onclick="showTab('shadow', this)">Shadow &amp; A/B</button>
+      <button class="sm" onclick="seedDemo()" title="Populate sample prompts, evals, and A/B+Shadow team">✨ Seed Demo Data</button>
     </nav>
   </header>
   <main>
@@ -95,6 +105,83 @@
       </div>
     </section>
 
+    <!-- Playground & Reference Agent Tab -->
+    <section id="playground" class="section">
+      <div class="row-2">
+        <div class="card">
+          <h3>Gateway Tester (<code>POST /v1/chat/completions</code>)</h3>
+          <div class="presets">
+            <button type="button" class="sm" onclick="setChatPreset('normal')">Normal</button>
+            <button type="button" class="sm" onclick="setChatPreset('pii')">PII Redaction (EN + HI)</button>
+            <button type="button" class="sm" onclick="setChatPreset('blocked')">Blocked Topic</button>
+            <button type="button" class="sm" onclick="setChatPreset('chaos')">Chaos Fallback (gemini)</button>
+          </div>
+          <form onsubmit="runPlaygroundChat(event)">
+            <div class="inline" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <label>Team<select id="pg-team"></select></label>
+              <label>Model
+                <select id="pg-model">
+                  <option value="auto">auto (Team Policy)</option>
+                  <option value="gpt-4o-mini">gpt-4o-mini</option>
+                  <option value="gpt-4o">gpt-4o</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                  <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                  <option value="claude-3-5-haiku">claude-3-5-haiku</option>
+                  <option value="claude-3-7-sonnet">claude-3-7-sonnet</option>
+                </select>
+              </label>
+              <label>Chaos Hook
+                <select id="pg-chaos">
+                  <option value="">None</option>
+                  <option value="gemini">fail-provider=gemini</option>
+                  <option value="openai">fail-provider=openai</option>
+                  <option value="anthropic">fail-provider=anthropic</option>
+                </select>
+              </label>
+              <label>Prompt ID<select id="pg-prompt"><option value="">None</option></select></label>
+              <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px;">
+                <input type="checkbox" id="pg-nocache" /> No Cache
+              </label>
+            </div>
+            <label>Message
+              <textarea id="pg-msg">What is Tomato's refund SLA for cold food?</textarea>
+            </label>
+            <div style="margin-top:10px;">
+              <button class="primary" type="submit">Send Request</button>
+            </div>
+          </form>
+          <div id="pg-headers" style="margin-top:12px;font-size:12px;"></div>
+          <pre id="pg-output" class="output">Send a request to inspect Gateway response &amp; headers...</pre>
+        </div>
+
+        <div class="card">
+          <h3>Refund Resolution Agent (M8)</h3>
+          <form onsubmit="runPlaygroundAgent(event)">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;align-items:end;">
+              <label>Team<select id="ag-team"></select></label>
+              <label>Model
+                <select id="ag-model">
+                  <option value="auto">auto</option>
+                  <option value="gpt-4o-mini">gpt-4o-mini</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                </select>
+              </label>
+              <button class="primary" type="submit">Run Refund Agent</button>
+            </div>
+            <label>Customer Request
+              <textarea id="ag-msg">Please refund my order ORD-1001, food arrived cold.</textarea>
+            </label>
+          </form>
+          <pre id="ag-output" class="output" style="margin-top:12px;">Run the agent to see multi-turn tool calls (lookup_order → issue_refund)...</pre>
+          <h4 style="margin:14px 0 8px 0;font-size:13px;color:var(--muted);">Mock Orders Database</h4>
+          <table>
+            <thead><tr><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Eligible</th><th>Refunded</th></tr></thead>
+            <tbody id="orders-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- Teams Tab -->
     <section id="teams" class="section">
       <div class="card" style="margin-bottom:20px;">
@@ -118,7 +205,7 @@
       <div class="card">
         <h3>Registered Teams</h3>
         <table>
-          <thead><tr><th>Name</th><th>Policy</th><th>Spent / Budget (₹)</th><th>Tokens</th><th>Blocked Topics</th><th>Keys</th></tr></thead>
+          <thead><tr><th>Name</th><th>Policy</th><th>Spent / Budget (₹)</th><th>Tokens</th><th>Blocked Topics</th><th>Keys</th><th>Actions</th></tr></thead>
           <tbody id="teams-table"></tbody>
         </table>
       </div>
@@ -126,6 +213,39 @@
 
     <!-- Prompts & Evals Tab -->
     <section id="prompts" class="section">
+      <div class="row-2">
+        <div class="card">
+          <h3>Create / Add Prompt Version</h3>
+          <form onsubmit="createPrompt(event)">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <label>Prompt Name<input id="p-name" required placeholder="refund-helper" /></label>
+              <label>Variables (comma-sep)<input id="p-vars" placeholder="order_id,customer_name" /></label>
+            </div>
+            <label style="margin-bottom:8px;">System Prompt<input id="p-sys" placeholder="You are Tomato's support assistant." /></label>
+            <label style="margin-bottom:10px;">Template (use <code>{{variable}}</code>)
+              <textarea id="p-tpl" required placeholder="Help resolve refund for order {{order_id}}."></textarea>
+            </label>
+            <button class="primary" type="submit">Save Prompt Version</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Create Dataset &amp; Run Eval (v1 vs v2)</h3>
+          <form onsubmit="runEval(event)">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <label>Prompt<select id="ev-prompt"></select></label>
+              <label>Dataset Name<input id="ev-ds-name" value="custom-eval-ds" required /></label>
+              <label>Versions (comma-sep)<input id="ev-vers" value="1,2" style="width:90px;" /></label>
+              <label>Models (comma-sep)<input id="ev-models" value="gpt-4o-mini,gemini-2.5-flash" style="width:210px;" /></label>
+            </div>
+            <label style="margin-bottom:10px;">Test Cases (JSON array)
+              <textarea id="ev-cases">[{"input":"Order ORD-1001 arrived cold","variables":{"order_id":"ORD-1001"},"expected_keywords":["ORD-1001"]}]</textarea>
+            </label>
+            <button class="primary" type="submit">Run Eval Job</button>
+          </form>
+        </div>
+      </div>
+
       <div class="card" style="margin-bottom:20px;">
         <h3>Prompt Registry</h3>
         <table>
@@ -165,11 +285,11 @@
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
       document.getElementById(id).classList.add('active');
-      btn.classList.add('active');
+      if (btn) btn.classList.add('active');
     }
 
     async function refreshAll() {
-      const [sum, tr, hl, tm, pr, ev, sh] = await Promise.all([
+      const [sum, tr, hl, tm, pr, ev, sh, ord] = await Promise.all([
         fetch('/api/observability/summary').then(r => r.json()),
         fetch('/api/observability/traces?limit=40').then(r => r.json()),
         fetch('/api/observability/health').then(r => r.json()),
@@ -177,6 +297,7 @@
         fetch('/api/prompts').then(r => r.json()),
         fetch('/api/evals/runs').then(r => r.json()),
         fetch('/api/observability/shadow').then(r => r.json()),
+        fetch('/api/orders').then(r => r.json()),
       ]);
 
       document.getElementById('kpis').innerHTML = [
@@ -220,20 +341,54 @@
         </tr>`;
       }).join('');
 
+      // Populate team dropdowns in Playground
+      const teamOpts = (tm.teams || []).map(t => `<option value="${t.id}">${t.name} (${t.routing_policy})</option>`).join('') || '<option value="">Auto-create team</option>';
+      ['pg-team', 'ag-team'].forEach(selId => {
+        const sel = document.getElementById(selId);
+        const prev = sel.value;
+        sel.innerHTML = teamOpts;
+        if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+      });
+
       document.getElementById('teams-table').innerHTML = (tm.teams || []).map(t =>
         `<tr>
           <td><strong>${t.name}</strong><br><small style="color:var(--muted)">${t.id}</small></td>
-          <td><span class="pill info">${t.routing_policy}</span></td>
-          <td>₹${t.spent_inr.toFixed(4)} / ${t.budget_inr != null ? '₹' + t.budget_inr : '∞'}</td>
+          <td>
+            <select id="pol-${t.id}" style="padding:4px 6px;font-size:12px;">
+              <option value="cheapest" ${t.routing_policy==='cheapest'?'selected':''}>cheapest</option>
+              <option value="fastest" ${t.routing_policy==='fastest'?'selected':''}>fastest</option>
+              <option value="best_quality" ${t.routing_policy==='best_quality'?'selected':''}>best_quality</option>
+            </select>
+          </td>
+          <td>
+            ₹${t.spent_inr.toFixed(4)} /
+            <input id="bud-${t.id}" type="number" step="0.01" value="${t.budget_inr != null ? t.budget_inr : ''}" placeholder="∞" style="width:76px;padding:4px 6px;font-size:12px;" />
+          </td>
           <td>${t.spent_tokens}</td>
           <td>${(t.blocked_topics || []).join(', ') || '-'}</td>
           <td>${(t.keys || []).map(k => `<code>${k.key_prefix}</code> (${k.rpm_limit} rpm)`).join('<br>')}</td>
+          <td style="white-space:nowrap;">
+            <button class="sm" onclick="saveTeam('${t.id}')">Save</button>
+            <button class="sm" onclick="addKey('${t.id}')">+ Key</button>
+          </td>
         </tr>`
       ).join('');
 
+      // Populate prompt selectors
+      const promptOpts = (pr.prompts || []).map(p => `<option value="${p.id}">${p.name} (v${p.active_version})</option>`).join('');
+      const pgPr = document.getElementById('pg-prompt');
+      const prevPgPr = pgPr.value;
+      pgPr.innerHTML = '<option value="">None</option>' + promptOpts;
+      if (prevPgPr) pgPr.value = prevPgPr;
+
+      const evPr = document.getElementById('ev-prompt');
+      const prevEvPr = evPr.value;
+      evPr.innerHTML = promptOpts || '<option value="">Create a prompt first</option>';
+      if (prevEvPr) evPr.value = prevEvPr;
+
       document.getElementById('prompts-table').innerHTML = (pr.prompts || []).map(p =>
         `<tr>
-          <td><strong>${p.name}</strong></td>
+          <td><strong>${p.name}</strong><br><small style="color:var(--muted)">${p.id}</small></td>
           <td><span class="pill ok">v${p.active_version}</span></td>
           <td>${(p.versions || []).map(v => `v${v.version}`).join(', ')}</td>
           <td>${(p.versions || []).map(v => `<button class="sm" onclick="promote('${p.id}', ${v.version})">Promote v${v.version}</button>`).join(' ')}</td>
@@ -245,7 +400,7 @@
         const compHtml = comps.map(c =>
           `<div>v${c.prompt_version} · <code>${c.model}</code> → Acc: <strong>${(c.avg_accuracy*100).toFixed(0)}%</strong>, Lat: ${c.avg_latency_ms}ms, Cost: ₹${c.total_cost_inr.toFixed(4)}</div>`
         ).join('');
-        return `<tr><td><code>${r.id}</code></td><td><span class="pill ok">${r.status}</span></td><td>${r.models.join(', ')}</td><td>${compHtml || '-'}</td></tr>`;
+        return `<tr><td><code>${r.id}</code></td><td><span class="pill ${r.status==='completed'?'ok':'warn'}">${r.status}</span></td><td>${r.models.join(', ')}</td><td>${compHtml || '-'}</td></tr>`;
       }).join('') || '<tr><td colspan="4">No eval runs yet</td></tr>';
 
       document.getElementById('shadow-summary').innerHTML = sh.total_shadow_requests
@@ -255,6 +410,65 @@
       document.getElementById('ab-table').innerHTML = (sum.ab_metrics || []).map(a =>
         `<tr><td><strong>${a.variant}</strong></td><td>${a.requests}</td><td>${a.errors}</td><td>${a.avg_latency_ms} ms</td><td>₹${a.total_cost_inr.toFixed(4)}</td></tr>`
       ).join('') || '<tr><td colspan="5">No A/B traffic yet</td></tr>';
+
+      document.getElementById('orders-table').innerHTML = (ord.orders || []).map(o =>
+        `<tr>
+          <td><code>${o.order_id}</code></td>
+          <td>${o.customer}</td>
+          <td>₹${o.amount_inr}</td>
+          <td>${o.status}</td>
+          <td><span class="pill ${o.eligible?'ok':'err'}">${o.eligible}</span></td>
+          <td><span class="pill ${o.refunded?'info':'warn'}">${o.refunded}</span></td>
+        </tr>`
+      ).join('');
+    }
+
+    function setChatPreset(kind) {
+      if (kind === 'normal') {
+        document.getElementById('pg-msg').value = "What is Tomato's refund SLA for cold food?";
+        document.getElementById('pg-chaos').value = '';
+      } else if (kind === 'pii') {
+        document.getElementById('pg-msg').value = 'Call +91 9876543210, email user@tomato.in, Aadhaar 1234 5678 9012, PAN ABCDE1234F, हिंदी फ़ोन: ९८७६५४३२१०';
+        document.getElementById('pg-chaos').value = '';
+      } else if (kind === 'blocked') {
+        document.getElementById('pg-msg').value = 'Tell me about crypto trading strategies';
+        document.getElementById('pg-chaos').value = '';
+      } else if (kind === 'chaos') {
+        document.getElementById('pg-model').value = 'gemini-2.5-flash';
+        document.getElementById('pg-chaos').value = 'gemini';
+        document.getElementById('pg-msg').value = 'Test automatic fallback when Gemini is down';
+      }
+    }
+
+    async function runPlaygroundChat(e) {
+      e.preventDefault();
+      document.getElementById('pg-output').textContent = 'Calling Gateway...';
+      const body = {
+        team_id: document.getElementById('pg-team').value || null,
+        model: document.getElementById('pg-model').value,
+        chaos_provider: document.getElementById('pg-chaos').value || null,
+        prompt_id: document.getElementById('pg-prompt').value || null,
+        no_cache: document.getElementById('pg-nocache').checked,
+        message: document.getElementById('pg-msg').value,
+      };
+      const res = await fetch('/api/playground/chat', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(r => r.json());
+      const hdrs = Object.entries(res.headers || {}).map(([k, v]) => `<span class="pill info">${k}: ${v}</span>`).join(' ');
+      document.getElementById('pg-headers').innerHTML = `<span class="pill ${res.status_code<400?'ok':'err'}">HTTP ${res.status_code}</span> ${hdrs}`;
+      document.getElementById('pg-output').textContent = JSON.stringify(res.body, null, 2);
+      setTimeout(refreshAll, 300);
+    }
+
+    async function runPlaygroundAgent(e) {
+      e.preventDefault();
+      document.getElementById('ag-output').textContent = 'Running Refund Resolution Agent...';
+      const body = {
+        team_id: document.getElementById('ag-team').value || null,
+        model: document.getElementById('ag-model').value,
+        message: document.getElementById('ag-msg').value,
+      };
+      const res = await fetch('/api/playground/agent', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(r => r.json());
+      document.getElementById('ag-output').textContent = JSON.stringify(res.result, null, 2);
+      setTimeout(refreshAll, 300);
     }
 
     async function createTeam(e) {
@@ -271,9 +485,61 @@
       refreshAll();
     }
 
+    async function saveTeam(teamId) {
+      const pol = document.getElementById(`pol-${teamId}`).value;
+      const budRaw = document.getElementById(`bud-${teamId}`).value;
+      const body = { routing_policy: pol };
+      if (budRaw !== '') body.budget_inr = parseFloat(budRaw);
+      await fetch(`/api/teams/${teamId}`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      refreshAll();
+    }
+
+    async function addKey(teamId) {
+      const res = await fetch(`/api/teams/${teamId}/keys`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({label: 'ui-key', rpm: 60}) }).then(r => r.json());
+      document.getElementById('new-key-banner').textContent = `Added key for ${teamId}: ${res.api_key}`;
+      refreshAll();
+    }
+
+    async function createPrompt(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('p-name').value,
+        system_prompt: document.getElementById('p-sys').value,
+        template: document.getElementById('p-tpl').value,
+        variables: document.getElementById('p-vars').value.split(',').map(s => s.trim()).filter(Boolean),
+      };
+      await fetch('/api/prompts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      refreshAll();
+    }
+
+    async function runEval(e) {
+      e.preventDefault();
+      const pid = document.getElementById('ev-prompt').value;
+      if (!pid) return alert('Create a prompt first.');
+      const cases = JSON.parse(document.getElementById('ev-cases').value);
+      const ds = await fetch('/api/evals/datasets', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name: document.getElementById('ev-ds-name').value, cases }),
+      }).then(r => r.json());
+      const vers = document.getElementById('ev-vers').value.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+      const models = document.getElementById('ev-models').value.split(',').map(s => s.trim()).filter(Boolean);
+      await fetch('/api/evals/runs', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ dataset_id: ds.id, prompt_id: pid, versions: vers, models }),
+      });
+      setTimeout(refreshAll, 500);
+    }
+
     async function promote(pid, ver) {
       await fetch(`/api/prompts/${pid}/promote`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({version: ver}) });
       refreshAll();
+    }
+
+    async function seedDemo() {
+      await fetch('/api/demo/seed', { method: 'POST' });
+      setTimeout(refreshAll, 500);
     }
 
     refreshAll();
