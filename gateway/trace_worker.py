@@ -3,9 +3,7 @@
 import time
 from typing import Any
 
-import numpy as np
-
-from gateway.cache import _embed_text
+from gateway.cache import _cosine_similarity, _embed_text
 from gateway.guardrails import redact_pii
 from gateway.providers import provider_adapter
 from shared.config import MODEL_BY_NAME
@@ -45,7 +43,7 @@ async def process_queue_event(event: dict[str, Any]) -> None:
             prim_text = payload.get("primary_text") or ""
             v1 = _embed_text(prim_text)
             v2 = _embed_text(cand_text)
-            sim = float(np.dot(v1, v2))
+            sim = _cosine_similarity(v1, v2)
         except Exception as exc:
             cand_err = str(exc)
         cand_lat = (time.perf_counter() - t0) * 1000.0

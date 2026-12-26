@@ -1,19 +1,18 @@
 """Per-team isolated semantic cache with cosine similarity, TTL, and safety guards."""
 
 import hashlib
+import math
 import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Optional
 
-import numpy as np
-
 from shared.config import settings
 
 
-def _embed_text(text: str, dims: int = 256) -> np.ndarray:
+def _embed_text(text: str, dims: int = 256) -> list[float]:
     """Fast deterministic n-gram hashing embedding (word + char trigrams) normalized to unit L2."""
-    vec = np.zeros(dims, dtype=np.float32)
+    vec = [0.0] * dims
     clean = " ".join(text.lower().strip().split())
     if not clean:
         return vec
@@ -32,17 +31,21 @@ def _embed_text(text: str, dims: int = 256) -> np.ndarray:
         sign = 1.0 if ((h >> 8) & 1) == 0 else -1.0
         vec[idx] += sign
 
-    norm = float(np.linalg.norm(vec))
+    norm = math.sqrt(sum(value * value for value in vec))
     if norm > 0:
-        vec /= norm
+        vec = [value / norm for value in vec]
     return vec
+
+
+def _cosine_similarity(first: list[float], second: list[float]) -> float:
+    return sum(a * b for a, b in zip(first, second))
 
 
 @dataclass
 class CacheEntry:
     team_id: str
     namespace: str
-    embedding: np.ndarray
+    embedding: list[float]
     response: dict[str, Any]
     created_at: float
     ttl_seconds: int
@@ -101,7 +104,7 @@ class SemanticCache:
                 if (now - e.created_at) <= e.ttl_seconds:
                     valid_entries.append(e)
                     if e.namespace == namespace:
-                        sim = float(np.dot(q_emb, e.embedding))
+                        sim = _cosine_similarity(q_emb, e.embedding)
                         if sim >= thresh and sim > best_sim:
                             best_sim = sim
                             best_resp = e.response

@@ -58,7 +58,23 @@ By default, `PROVIDER_MODE=auto` uses real provider APIs whenever `OPENAI_API_KE
 docker compose up --build
 ```
 
-### 3. Run Tests & Reference Agent
+### 3. Vercel
+
+Live deployment: https://tomato-ai-platform-rho.vercel.app
+
+Sign in to Vercel, then deploy this FastAPI project to production:
+
+```bash
+vercel deploy --prod
+```
+
+The Vercel entrypoint combines the Control Plane and Gateway into one function.
+SQLite is stored in the function's temporary directory, so data is not durable
+across cold starts. The Control Plane has no authentication; anyone with a
+public deployment URL can access its admin features. Use a persistent database
+and add authentication before using this deployment for real data.
+
+### 4. Run Tests & Reference Agent
 
 ```bash
 # Run the full integration test suite (M1-M8, G1-G3, Chaos, Bonus)

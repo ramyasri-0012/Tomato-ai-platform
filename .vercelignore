@@ -1,0 +1,12 @@
+.env
+.env.example
+*.db
+*.db-shm
+*.db-wal
+Dockerfile - Copy
+__pycache__
+**/__pycache__
+.venv
+venv
+.pytest_cache
+_uv
