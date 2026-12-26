@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato AI Platform — Control Plane & Observability</title>
+  <style>
+    :root {
+      --bg: #0b0f19; --card: #131a2a; --border: #232d45; --text: #e5e7eb;
+      --muted: #9ca3af; --accent: #ef4444; --accent-soft: rgba(239, 68, 68, 0.14);
+      --green: #10b981; --yellow: #f59e0b; --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 28px; border-bottom: 1px solid var(--border); background: #0f1524;
+    }
+    header h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+    .badge { background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    nav { display: flex; gap: 8px; }
+    nav button {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500;
+    }
+    nav button.active { background: var(--card); color: var(--text); border-color: var(--border); }
+    main { padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    .pill { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .pill.ok { background: rgba(16,185,129,.15); color: var(--green); }
+    .pill.warn { background: rgba(245,158,11,.15); color: var(--yellow); }
+    .pill.err { background: rgba(239,68,68,.15); color: var(--accent); }
+    .pill.info { background: rgba(59,130,246,.15); color: var(--blue); }
+    form.inline { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: end; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    input, select, textarea {
+      background: #0b0f19; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 8px; font-size: 13px;
+    }
+    button.primary {
+      background: var(--accent); color: white; border: none; padding: 9px 16px;
+      border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    button.sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: #1c2538; color: var(--text); cursor: pointer; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .row-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍅 Tomato AI Platform <span class="badge">Control Plane</span></h1>
+    <nav>
+      <button class="active" onclick="showTab('obs', this)">Observability</button>
+      <button onclick="showTab('teams', this)">Teams &amp; Budgets</button>
+      <button onclick="showTab('prompts', this)">Prompts &amp; Evals</button>
+      <button onclick="showTab('shadow', this)">Shadow &amp; A/B</button>
+    </nav>
+  </header>
+  <main>
+    <!-- Observability Tab -->
+    <section id="obs" class="section active">
+      <div class="grid" id="kpis"></div>
+      <div class="row-2">
+        <div class="card">
+          <h3>Spend by Team (₹)</h3>
+          <table>
+            <thead><tr><th>Team</th><th>Requests</th><th>Tokens</th><th>Spend (₹)</th><th>Errors</th></tr></thead>
+            <tbody id="spend-table"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Circuit Breakers &amp; Cache</h3>
+          <div id="health-box" style="font-size:13px; line-height:1.7;"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;">Recent Request Traces</h3>
+          <button class="sm" onclick="refreshAll()">↻ Refresh</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Team</th><th>Provider / Model</th><th>Tokens</th><th>Cost (₹)</th><th>Latency</th><th>Flags</th><th>Status</th></tr>
+          </thead>
+          <tbody id="traces-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Teams Tab -->
+    <section id="teams" class="section">
+      <div class="card" style="margin-bottom:20px;">
+        <h3>Create Team &amp; API Key</h3>
+        <form class="inline" onsubmit="createTeam(event)">
+          <label>Team Name<input id="t-name" required placeholder="e.g. checkout-team" /></label>
+          <label>Policy
+            <select id="t-policy">
+              <option value="cheapest">cheapest</option>
+              <option value="fastest">fastest</option>
+              <option value="best_quality">best_quality</option>
+            </select>
+          </label>
+          <label>RPM<input id="t-rpm" type="number" value="60" style="width:90px;" /></label>
+          <label>Budget (₹)<input id="t-budget" type="number" step="0.01" placeholder="500" style="width:110px;" /></label>
+          <label>Blocked Topics<input id="t-topics" placeholder="competitor,crypto" /></label>
+          <button class="primary" type="submit">Create Team</button>
+        </form>
+        <div id="new-key-banner" style="font-size:13px;color:var(--green);"></div>
+      </div>
+      <div class="card">
+        <h3>Registered Teams</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Policy</th><th>Spent / Budget (₹)</th><th>Tokens</th><th>Blocked Topics</th><th>Keys</th></tr></thead>
+          <tbody id="teams-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Prompts & Evals Tab -->
+    <section id="prompts" class="section">
+      <div class="card" style="margin-bottom:20px;">
+        <h3>Prompt Registry</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Active Version</th><th>Versions</th><th>Action</th></tr></thead>
+          <tbody id="prompts-table"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Eval Runs (Prompt v1 vs v2 Across Models)</h3>
+        <table>
+          <thead><tr><th>Run ID</th><th>Status</th><th>Models</th><th>Comparison Matrix</th></tr></thead>
+          <tbody id="evals-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Shadow & A/B Tab -->
+    <section id="shadow" class="section">
+      <div class="row-2">
+        <div class="card">
+          <h3>Shadow Traffic Report</h3>
+          <div id="shadow-summary" style="font-size:13px;"></div>
+        </div>
+        <div class="card">
+          <h3>A/B Routing Online Metrics</h3>
+          <table>
+            <thead><tr><th>Variant</th><th>Requests</th><th>Errors</th><th>Avg Latency</th><th>Total Cost (₹)</th></tr></thead>
+            <tbody id="ab-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function refreshAll() {
+      const [sum, tr, hl, tm, pr, ev, sh] = await Promise.all([
+        fetch('/api/observability/summary').then(r => r.json()),
+        fetch('/api/observability/traces?limit=40').then(r => r.json()),
+        fetch('/api/observability/health').then(r => r.json()),
+        fetch('/api/teams').then(r => r.json()),
+        fetch('/api/prompts').then(r => r.json()),
+        fetch('/api/evals/runs').then(r => r.json()),
+        fetch('/api/observability/shadow').then(r => r.json()),
+      ]);
+
+      document.getElementById('kpis').innerHTML = [
+        ['Total Requests', sum.total_requests],
+        ['p50 Latency', sum.p50_latency_ms + ' ms'],
+        ['p95 Latency', sum.p95_latency_ms + ' ms'],
+        ['Error Rate', (sum.error_rate * 100).toFixed(1) + '%'],
+        ['Cache Hit Rate', (sum.cache_hit_rate * 100).toFixed(1) + '%'],
+        ['Total Spend', '₹' + sum.total_spend_inr.toFixed(4)],
+      ].map(([k, v]) => `<div class="card"><div class="kpi-label">${k}</div><div class="kpi-val">${v}</div></div>`).join('');
+
+      document.getElementById('spend-table').innerHTML = (sum.spend_by_team || []).map(t =>
+        `<tr><td>${t.team_name}</td><td>${t.requests}</td><td>${t.tokens}</td><td>₹${t.spend_inr.toFixed(4)}</td><td>${t.errors}</td></tr>`
+      ).join('') || '<tr><td colspan="5">No traffic yet</td></tr>';
+
+      const cbHtml = Object.entries(hl.circuit_breakers || {}).map(([p, s]) =>
+        `<span class="pill ${s.state === 'CLOSED' ? 'ok' : 'err'}">${p}: ${s.state} (${s.failures} fails)</span>`
+      ).join(' ') || '<span class="pill ok">All circuits CLOSED</span>';
+      document.getElementById('health-box').innerHTML = `
+        <div><strong>Providers:</strong> ${(hl.providers || []).join(', ')}</div>
+        <div><strong>Circuit Breakers:</strong> ${cbHtml}</div>
+        <div><strong>Semantic Cache:</strong> ${hl.cache.hits} hits / ${hl.cache.misses} misses (${(hl.cache.hit_rate * 100).toFixed(1)}%) — ${hl.cache.entries_count} entries</div>
+      `;
+
+      document.getElementById('traces-table').innerHTML = (tr.traces || []).map(x => {
+        const flags = [
+          x.cache_hit ? '<span class="pill info">CACHE</span>' : '',
+          x.fallback_used ? '<span class="pill warn">FALLBACK</span>' : '',
+          x.pii_redacted_count > 0 ? `<span class="pill warn">PII:${x.pii_redacted_count}</span>` : '',
+        ].filter(Boolean).join(' ');
+        const st = x.status_code < 400 ? `<span class="pill ok">${x.status_code}</span>` : `<span class="pill err">${x.status_code}</span>`;
+        return `<tr>
+          <td>${new Date(x.created_at * 1000).toLocaleTimeString()}</td>
+          <td>${x.team_id || '-'}</td>
+          <td>${x.provider || '-'} / <code>${x.model || '-'}</code></td>
+          <td>${x.total_tokens}</td>
+          <td>₹${x.cost_inr.toFixed(4)}</td>
+          <td>${x.latency_ms.toFixed(1)} ms</td>
+          <td>${flags || '-'}</td>
+          <td>${st}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('teams-table').innerHTML = (tm.teams || []).map(t =>
+        `<tr>
+          <td><strong>${t.name}</strong><br><small style="color:var(--muted)">${t.id}</small></td>
+          <td><span class="pill info">${t.routing_policy}</span></td>
+          <td>₹${t.spent_inr.toFixed(4)} / ${t.budget_inr != null ? '₹' + t.budget_inr : '∞'}</td>
+          <td>${t.spent_tokens}</td>
+          <td>${(t.blocked_topics || []).join(', ') || '-'}</td>
+          <td>${(t.keys || []).map(k => `<code>${k.key_prefix}</code> (${k.rpm_limit} rpm)`).join('<br>')}</td>
+        </tr>`
+      ).join('');
+
+      document.getElementById('prompts-table').innerHTML = (pr.prompts || []).map(p =>
+        `<tr>
+          <td><strong>${p.name}</strong></td>
+          <td><span class="pill ok">v${p.active_version}</span></td>
+          <td>${(p.versions || []).map(v => `v${v.version}`).join(', ')}</td>
+          <td>${(p.versions || []).map(v => `<button class="sm" onclick="promote('${p.id}', ${v.version})">Promote v${v.version}</button>`).join(' ')}</td>
+        </tr>`
+      ).join('') || '<tr><td colspan="4">No prompts registered</td></tr>';
+
+      document.getElementById('evals-table').innerHTML = (ev.runs || []).map(r => {
+        const comps = (r.results && r.results.comparisons) || [];
+        const compHtml = comps.map(c =>
+          `<div>v${c.prompt_version} · <code>${c.model}</code> → Acc: <strong>${(c.avg_accuracy*100).toFixed(0)}%</strong>, Lat: ${c.avg_latency_ms}ms, Cost: ₹${c.total_cost_inr.toFixed(4)}</div>`
+        ).join('');
+        return `<tr><td><code>${r.id}</code></td><td><span class="pill ok">${r.status}</span></td><td>${r.models.join(', ')}</td><td>${compHtml || '-'}</td></tr>`;
+      }).join('') || '<tr><td colspan="4">No eval runs yet</td></tr>';
+
+      document.getElementById('shadow-summary').innerHTML = sh.total_shadow_requests
+        ? `<p>Shadow Requests: <strong>${sh.total_shadow_requests}</strong> | Avg Similarity: <strong>${(sh.avg_similarity*100).toFixed(1)}%</strong> | Primary Avg: ${sh.avg_primary_latency_ms}ms vs Candidate Avg: ${sh.avg_candidate_latency_ms}ms</p>`
+        : '<p>No shadow traffic recorded yet.</p>';
+
+      document.getElementById('ab-table').innerHTML = (sum.ab_metrics || []).map(a =>
+        `<tr><td><strong>${a.variant}</strong></td><td>${a.requests}</td><td>${a.errors}</td><td>${a.avg_latency_ms} ms</td><td>₹${a.total_cost_inr.toFixed(4)}</td></tr>`
+      ).join('') || '<tr><td colspan="5">No A/B traffic yet</td></tr>';
+    }
+
+    async function createTeam(e) {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('t-name').value,
+        routing_policy: document.getElementById('t-policy').value,
+        rpm: parseInt(document.getElementById('t-rpm').value || '60', 10),
+        budget_inr: document.getElementById('t-budget').value ? parseFloat(document.getElementById('t-budget').value) : null,
+        blocked_topics: document.getElementById('t-topics').value.split(',').map(s => s.trim()).filter(Boolean),
+      };
+      const res = await fetch('/api/teams', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }).then(r => r.json());
+      document.getElementById('new-key-banner').textContent = `Created ${res.name} — API Key: ${res.api_key}`;
+      refreshAll();
+    }
+
+    async function promote(pid, ver) {
+      await fetch(`/api/prompts/${pid}/promote`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({version: ver}) });
+      refreshAll();
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+"""Bonus MCP server package."""
